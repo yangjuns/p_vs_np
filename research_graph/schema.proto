@@ -1,0 +1,58 @@
+syntax = "proto3";
+
+package research_graph;
+
+// Proposition 和 Inference 各自保存一个逻辑状态。
+enum Status {
+  STATUS_UNSPECIFIED = 0;  // 消息未指定状态
+  CONJECTURE = 1;          // 尚未验证的猜想
+  REVIEWED = 2;            // 已评审，仍待验证
+  FORMALLY_VERIFIED = 3;   // 已直接证明，或由已验证的推理及其全部前提推出
+  DISPROVED = 4;           // 已证明该命题或整条条件推理的否定
+}
+
+// 一个命题只有一个当前状态。把该命题作为推理前提时，它的状态保持不变。
+message Proposition {
+  string id = 1;         // 其他记录引用的命题 ID
+  string statement = 2;  // 命题原文，数据库按全文精确去重
+  Status status = 3;     // 命题本身的逻辑状态
+}
+
+// [P, Q] ⇒ R 的验证只说明 P、Q 足以推出 R。它不决定这三个命题各自的状态。
+message Inference {
+  string id = 1;                           // 推理 ID
+  repeated string premises = 2;            // 不重复的命题 ID，按证明引用前提的顺序排列，空列表表示无前提
+  string conclusion = 3;                   // 结论的命题 ID
+  Status status = 4;                       // 整条条件推理的逻辑状态
+  optional string proposed_technique = 5;  // 建议尝试的证明方法
+}
+
+// 每份证明只针对一个命题或一条推理，同一目标可以有多份证明。证伪时以否定命题为目标。
+// 入库时自然语言论证和 Lean 源码至少提供一项，已验证或已撤销的证明必须保留源码。
+message Proof {
+  // 每份证明独立记录进度。同一目标可以有多份证明。
+  enum Status {
+    STATUS_UNSPECIFIED = 0;  // 消息未指定状态
+    DRAFT = 1;               // 草稿
+    REVIEWED = 2;            // 已人工评审
+    LEAN_VERIFIED = 3;       // 预留给 Lean 验证器
+    FORMALLY_VERIFIED = 4;   // 内置命题逻辑验证器已核验
+    reserved 5;
+    REVOKED = 6;             // 已撤销，保留证明记录但不再作为有效依据
+  }
+
+  // 保留旧字段编号，避免把历史消息解读为新字段。
+  reserved 7, 8, 9;
+
+  string id = 1;  // 证明的唯一 ID，供查询或撤销使用
+
+  // 写入数据库时必须选择一个目标。未设置 target 的消息不能入库。
+  oneof target {
+    string proposition_id = 2;  // 要证明的命题 ID，证明推理时留空
+    string inference_id = 3;    // 要证明的推理 ID，证明命题时留空
+  }
+
+  optional string natural_language = 4;   // 自然语言论证
+  optional string lean_code = 5;          // Lean 源码，保存源码不会改变验证状态
+  Status status = 6;                      // 这份证明的状态
+}
