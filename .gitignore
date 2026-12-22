@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+*.sqlite3
+*.sqlite3-*
+/samples/explorer.html
+/graph.html
+.venv/
+build/
+dist/
+*.egg-info/
